@@ -28,13 +28,30 @@ test("published assets resolve without falling back to the HTML page", async ({ 
     await page.locator('link[rel="manifest"]').getAttribute("href"),
     /^application\/(manifest\+)?json\b/,
   );
-  const { icons } = await manifest.json();
-  expect(icons.length).toBeGreaterThan(0);
+  const installation = await manifest.json();
+  expect(installation.name).toBe("Michael Sparre");
+  expect(installation.name).toBe(await page.title());
+  expect(installation.short_name).toBe("M. Sparre");
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]'))
+    .toHaveAttribute("content", installation.short_name);
+  await expect(page.locator('meta[name="theme-color"]'))
+    .toHaveAttribute("content", installation.theme_color);
+  expect(installation.theme_color).toBe("#0a0a0a");
+  expect(installation.background_color).toBe(installation.theme_color);
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
+
+  const icons: { src: string; sizes: string }[] = installation.icons;
+  expect(icons.map(({ sizes }) => sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
   const links = page.locator('link[rel~="icon"], link[rel="apple-touch-icon"]');
   expect(await links.count()).toBeGreaterThan(0);
-  const paths = await links.evaluateAll((els) => els.map((el) => el.getAttribute("href")));
-  for (const path of [...paths, ...icons.map((icon: { src: string }) => icon.src)]) {
-    await localAsset(path, /^image\/png\b/);
+  const pageIcons = await links.evaluateAll((els) =>
+    els.map((el) => ({ src: el.getAttribute("href"), sizes: el.getAttribute("sizes") })),
+  );
+  for (const { src, sizes } of [...pageIcons, ...icons]) {
+    const png = await localAsset(src, /^image\/png\b/);
+    const bytes = await png.body();
+    expect(bytes.subarray(12, 16).toString()).toBe("IHDR");
+    expect(sizes).toBe(`${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`);
   }
 });
 
