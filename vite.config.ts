@@ -26,6 +26,7 @@ export default defineConfig({
         // Load components through Vite without making them config dependencies.
         const renderer = await createServer({
           mode: "production",
+          cacheDir: "node_modules/.vite-static",
           appType: "custom",
           server: { middlewareMode: true, watch: null, hmr: false },
         });
