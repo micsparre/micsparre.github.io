@@ -68,7 +68,8 @@ for (const width of [320, 1280]) {
       for (const project of await projects.all()) {
         const title = project.getByRole("heading", { level: 3 });
         await expect(title).toHaveText(/\S/);
-        expect(await project.ariaSnapshot()).toContain((await title.innerText()).trim());
+        const text = (await title.innerText()).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        await expect(project).toHaveAccessibleName(new RegExp(text));
       }
       const clipped = await page.locator("h1, h2, h3, li p").evaluateAll((titles) =>
         titles.filter((el) => {
@@ -90,8 +91,9 @@ for (const width of [320, 1280]) {
     });
 
     test("Work, Writing and Projects match the reviewed page", async ({ page }) => {
-      await page.setViewportSize({ width, height: 5000 });
       await page.evaluate(() => document.fonts.ready);
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.setViewportSize({ width, height });
       const sections = page.locator("section:has(h2)");
       const first = await sections.first().boundingBox();
       const last = await sections.last().boundingBox();

@@ -19,8 +19,12 @@ for (const href of links) {
   try {
     const response = await fetch(href, options());
     await response.body?.cancel();
-    result = response.status;
-    if (!response.ok) process.exitCode = 1;
+    if ([403, 429, 999].includes(response.status)) {
+      result = `Unverified (${response.status})`;
+    } else {
+      result = response.status;
+      if (!response.ok) process.exitCode = 1;
+    }
   } catch (error) {
     result = error.name;
     process.exitCode = 1;

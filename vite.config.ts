@@ -1,10 +1,9 @@
-import { defineConfig } from "vite";
+import { createServer, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import App from "./src/App";
+import { renderToString } from "react-dom/server";
 
 export default defineConfig({
   plugins: [
@@ -12,7 +11,7 @@ export default defineConfig({
     tailwindcss(),
     {
       name: "static-portfolio",
-      transformIndexHtml(html, { server }) {
+      async transformIndexHtml(html, { server }) {
         // Keep React Fast Refresh during development. The published page needs no runtime.
         if (server) {
           return [{
@@ -24,8 +23,20 @@ export default defineConfig({
 
         const root = '<div id="root"></div>';
         if (!html.includes(root)) throw new Error("Missing portfolio root");
-        const content = renderToStaticMarkup(createElement(App));
-        return html.replace(root, () => `<div id="root">${content}</div>`);
+        // Load components through Vite without making them config dependencies.
+        const renderer = await createServer({
+          mode: "production",
+          appType: "custom",
+          server: { middlewareMode: true, watch: null, hmr: false },
+        });
+        try {
+          const { default: App } = await renderer.ssrLoadModule("/src/App.tsx");
+          // Preserve React's text-node boundaries and the original font spacing.
+          const content = renderToString(createElement(App));
+          return html.replace(root, () => `<div id="root">${content}</div>`);
+        } finally {
+          await renderer.close();
+        }
       },
     },
   ],
