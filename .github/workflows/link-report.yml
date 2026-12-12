@@ -1,0 +1,19 @@
+name: External link report
+
+on:
+  schedule:
+    - cron: "23 16 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: node scripts/check-links.mjs
